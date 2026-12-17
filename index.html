@@ -1,1 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>交換禮物抽籤</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background-color: #fdf6f0; 
+      color: #333;
+      margin: 0;
+      padding: 30px 15px;
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
 
+    /* 三欄排版容器（左照片 - 中間卡片 - 右照片） */
+    .page-layout {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 30px;
+      max-width: 1200px;
+      margin: 0 auto;
+      flex-wrap: wrap;
+    }
+
+    /* 左右兩側相框 */
+    .side-photo {
+      width: 260px;
+      background: #fff;
+      padding: 12px 12px 30px 12px;
+      border-radius: 6px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+      transition: transform 0.3s ease;
+      text-align: center;
+    }
+    .side-photo img {
+      width: 100%;
+      height: auto;
+      border-radius: 4px;
+      display: block;
+    }
+    .photo-caption {
+      margin: 12px 0 0 0;
+      font-size: 14px;
+      color: #666;
+    }
+    .photo-left { transform: rotate(-3deg); }
+    .photo-right { transform: rotate(3deg); }
+    .side-photo:hover { transform: rotate(0deg) scale(1.03); }
+
+    /* 中間抽籤 */
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: #fff;
+      padding: 25px;
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+      text-align: left;
+      box-sizing: border-box;
+    }
+    h2, h3 { text-align: center; margin-top: 0; }
+    .section { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px dashed #e0d6cd; }
+    .hint { font-size: 13px; color: #666; margin: 0 0 10px 0; }
+
+    /* 動態名單輸入格 */
+    .name-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .name-row input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+    .btn-remove { background: #eee; color: #666; border: none; border-radius: 8px; width: 34px; height: 34px; cursor: pointer; font-size: 16px; }
+    .btn-remove:hover { background: #ffdddd; color: #d9534f; }
+    .btn-add { width: 100%; background: #fff; color: #d9534f; border: 2px dashed #d9534f; padding: 8px; border-radius: 8px; font-size: 15px; cursor: pointer; margin-top: 4px; }
+    .btn-add:hover { background: #fff5f5; }
+
+    /* 排除配對選擇區 */
+    .exclude-picker { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .exclude-picker select { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; min-width: 100px; }
+    .btn-add-rule { background: #f0ad4e; color: white; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    .btn-add-rule:hover { background: #ec971f; }
+
+    /* 排除規則標籤 */
+    .tag-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .rule-tag { background: #fff0f0; color: #d9534f; border: 1px solid #f5c6cb; padding: 5px 10px; border-radius: 20px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+    .rule-tag span { cursor: pointer; font-weight: bold; color: #a94442; }
+
+    /* 主要按鈕與結果區 */
+    .btn-primary { width: 100%; background-color: #d9534f; color: white; border: none; padding: 12px; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; }
+    .btn-primary:hover { background-color: #c9302c; }
+    .copy-btn { background-color: #5cb85c; color: white; border: none; padding: 5px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; margin-left: 6px; }
+    .copy-btn:hover { background-color: #4cae4c; }
+    .result-box { margin: 20px 0; font-size: 28px; color: #d9534f; font-weight: bold; padding: 15px; background: #fff0f0; border-radius: 10px; text-align: center; }
+    .link-item { margin: 12px 0; padding: 10px; background: #f9f9f9; border-radius: 8px; }
+
+    /* 手機版自適應排版：卡片放最上方方便直接看結果，兩張合照並排在下方 */
+    @media (max-width: 900px) {
+      .side-photo {
+        width: 42%;
+        max-width: 240px;
+        transform: rotate(0deg);
+        padding: 8px 8px 20px 8px;
+      }
+      .card { order: 1; }
+      .photo-left { order: 2; }
+      .photo-right { order: 3; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="page-layout">
+
+    <!-- 左側照片 -->
+    <div class="side-photo photo-left">
+      <img src="photo1.jpg" alt="大家的合照 1">
+      <p class="photo-caption">毓琦最可愛</p>
+    </div>
+
+    <!-- 中間抽籤卡片 -->
+    <div class="card">
+      <!-- 【畫面 A】朋友點開專屬連結看到的揭曉畫面 -->
+      <div id="reveal-view" style="display: none; text-align: center;">
+        <h2>🎁 抽籤結果</h2>
+        <p>今年你要準備禮物送給：</p>
+        <div id="target-name" class="result-box"></div>
+        <p class="hint">（請截圖記下來，不要告訴別人喔！）</p>
+      </div>
+
+      <!-- 【畫面 B】主辦人設定畫面 -->
+      <div id="setup-view">
+        <h2> 我要送給誰?</h2>
+
+        <!-- 區塊 1：動態名單 -->
+        <div class="section">
+          <p style="margin: 0 0 8px 0;"><strong>1. 輸入玩家名單</strong></p>
+          <div id="name-inputs"></div>
+          <button class="btn-add" onclick="addNameInput('')">＋ 新增一位</button>
+        </div>
+
+        <!-- 區塊 2：按鈕式排除規則 -->
+        <div class="section">
+          <p style="margin: 0 0 6px 0;"><strong>2. 設定排除配對（選填）</strong></p>
+          <p class="hint">從上方名單挑選「互相不抽到對方」的兩個人：</p>
+          <div class="exclude-picker">
+            <select id="exclude-a"><option value="">請先在上方填名字</option></select>
+            <span>↔</span>
+            <select id="exclude-b"><option value="">請先在上方填名字</option></select>
+            <button class="btn-add-rule" onclick="addExcludeRule()">＋ 加入排除</button>
+          </div>
+          <div id="exclude-tags" class="tag-list"></div>
+        </div>
+
+        <button class="btn-primary" onclick="generateLinks()">產生大家的專屬連結</button>
+        <div id="links-output" style="margin-top: 20px;"></div>
+      </div>
+    </div>
+
+    <!-- 右側照片 -->
+    <div class="side-photo photo-right">
+      <img src="photo2.jpg" alt="大家的合照 2">
+      <p class="photo-caption">我們永遠18歲</p>
+    </div>
+
+  </div>
+
+  <script>
+    
+    const params = new URLSearchParams(window.location.search);
+    const encodedTarget = params.get('r');
+
+    if (encodedTarget) {
+      document.getElementById('setup-view').style.display = 'none';
+      document.getElementById('reveal-view').style.display = 'block';
+      document.getElementById('target-name').textContent = decodeURIComponent(escape(atob(encodedTarget)));
+    }
+
+    // 儲存排除規則
+    let excludePairs = [];
+
+    // 預設先給 4 個空白輸入格
+    for (let i = 0; i < 4; i++) {
+      addNameInput('');
+    }
+
+    // 新增一個名字輸入格
+    function addNameInput(defaultValue = '') {
+      const container = document.getElementById('name-inputs');
+      const row = document.createElement('div');
+      row.className = 'name-row';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = '輸入名字（例如：漂亮毓琦）';
+      input.value = defaultValue;
+      input.addEventListener('input', updateExcludeDropdowns);
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'btn-remove';
+      removeBtn.textContent = '×';
+      removeBtn.onclick = () => {
+        row.remove();
+        updateExcludeDropdowns();
+      };
+
+      row.appendChild(input);
+      row.appendChild(removeBtn);
+      container.appendChild(row);
+      updateExcludeDropdowns();
+    }
+
+    // 取得目前所有已填寫的名字（去除空白與重複）
+    function getNames() {
+      const inputs = document.querySelectorAll('#name-inputs input');
+      const names = [];
+      inputs.forEach(input => {
+        const val = input.value.trim();
+        if (val && !names.includes(val)) names.push(val);
+      });
+      return names;
+    }
+
+    // 即時同步「排除配對」的下拉選單
+    function updateExcludeDropdowns() {
+      const names = getNames();
+      const selA = document.getElementById('exclude-a');
+      const selB = document.getElementById('exclude-b');
+      const prevA = selA.value;
+      const prevB = selB.value;
+
+      const optionsHtml = names.length > 0
+        ? names.map(n => `<option value="${n}">${n}</option>`).join('')
+        : `<option value="">請先在上方填名字</option>`;
+
+      selA.innerHTML = optionsHtml;
+      selB.innerHTML = optionsHtml;
+
+      if (names.includes(prevA)) selA.value = prevA;
+      if (names.includes(prevB)) selB.value = prevB;
+      else if (names.length > 1) selB.selectedIndex = 1;
+
+      // 自動清理已刪除或改名的無效排除規則
+      excludePairs = excludePairs.filter(([p1, p2]) => names.includes(p1) && names.includes(p2));
+      renderExcludeTags();
+    }
+
+    // 點擊「＋ 加入排除」
+    function addExcludeRule() {
+      const p1 = document.getElementById('exclude-a').value;
+      const p2 = document.getElementById('exclude-b').value;
+      if (!p1 || !p2) return;
+      if (p1 === p2) {
+        alert('不能把自己跟自己設為排除配對啦！你不要禮物逆?');
+        return;
+      }
+      const exists = excludePairs.some(([a, b]) => (a === p1 && b === p2) || (a === p2 && b === p1));
+      if (!exists) {
+        excludePairs.push([p1, p2]);
+        renderExcludeTags();
+      }
+    }
+
+    // 畫出已設定的排除標籤
+    function renderExcludeTags() {
+      const container = document.getElementById('exclude-tags');
+      container.innerHTML = '';
+      excludePairs.forEach(([p1, p2], index) => {
+        const tag = document.createElement('div');
+        tag.className = 'rule-tag';
+        tag.innerHTML = `${p1} ↔ ${p2} <span onclick="removeExcludeRule(${index})">×</span>`;
+        container.appendChild(tag);
+      });
+    }
+
+    function removeExcludeRule(index) {
+      excludePairs.splice(index, 1);
+      renderExcludeTags();
+    }
+
+    // 產生配對連結
+    function generateLinks() {
+      const names = getNames();
+      if (names.length < 2) {
+        alert('至少要填兩個人才能交換禮物啦！');
+        return;
+      }
+
+      function isValidCycle(arr) {
+        for (let i = 0; i < arr.length; i++) {
+          const giver = arr[i];
+          const receiver = arr[(i + 1) % arr.length];
+          for (const [p1, p2] of excludePairs) {
+            if ((giver === p1 && receiver === p2) || (giver === p2 && receiver === p1)) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+
+      let shuffled = [...names];
+      let foundValid = false;
+      for (let attempt = 0; attempt < 5000; attempt++) {
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        if (isValidCycle(shuffled)) {
+          foundValid = true;
+          break;
+        }
+      }
+
+      const output = document.getElementById('links-output');
+      if (!foundValid) {
+        output.innerHTML = '<p style="color: red; font-weight: bold; text-align: center;">找不到符合條件的配對！請檢查排除規則是不是設太嚴格囉。</p>';
+        return;
+      }
+
+      const baseUrl = window.location.href.split('?')[0];
+      output.innerHTML = '<h3> 抽籤完成！請分別複製私訊（別自己點開喔）：</h3>';
+
+      shuffled.forEach((giver, index) => {
+        const receiver = shuffled[(index + 1) % shuffled.length];
+        const secretCode = btoa(unescape(encodeURIComponent(receiver)));
+        const link = `${baseUrl}?r=${secretCode}`;
+        const inputId = `link-${index}`;
+
+        output.innerHTML += `
+          <div class="link-item">
+            給 <strong>${giver}</strong>：
+            <button class="copy-btn" onclick="copyLink('${inputId}', this)">複製連結</button><br>
+            <input type="text" id="${inputId}" value="${link}" readonly style="width: 95%; margin-top: 5px; font-size: 12px;">
+          </div>`;
+      });
+    }
+
+    // 一鍵複製
+    function copyLink(inputId, btn) {
+      const input = document.getElementById(inputId);
+      input.select();
+      input.setSelectionRange(0, 99999);
+      navigator.clipboard.writeText(input.value);
+      btn.textContent = '已複製！';
+      setTimeout(() => btn.textContent = '複製連結', 1500);
+    }
+  </script>
+</body>
+</html>
